@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Allison's NZ 2026</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
+    
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 FontAwesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+            touch-action: pan-y; /* 優化滑動 */
+        }
+
+        /* 隱藏捲軸 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 卡片互動效果 */
+        .trip-card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: transform 0.1s ease;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer; /* 讓手機瀏覽器知道這是可點擊的 */
+        }
+        .trip-card:active {
+            transform: scale(0.96);
+            background-color: #f8fafc;
+        }
+
+        /* 標籤顏色 */
+        .badge-flight { background-color: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+        .badge-drive { background-color: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+        .badge-activity { background-color: #d1fae5; color: #047857; border: 1px solid #6ee7b7; }
+        .badge-hike { background-color: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+
+        /* 模態視窗動畫 */
+        .modal-overlay {
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+        }
+        .modal-overlay.open {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            border-radius: 24px 24px 0 0;
+            max-height: 92vh;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .modal-overlay.open .modal-content {
+            transform: translateY(0);
+        }
+
+        /* 歡迎畫面 */
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            background: #0f172a;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            transition: opacity 0.5s ease;
+        }
+        
+        /* 載入動畫 */
+        .loader {
+            width: 48px;
+            height: 48px;
+            border: 5px solid #FFF;
+            border-bottom-color: #3b82f6;
+            border-radius: 50%;
+            animation: rotation 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes rotation {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="pb-24">
+
+    <!-- 歡迎/啟動畫面 (Splash Screen) -->
+    <div id="splash-screen">
+        <div class="loader"></div>
+        <h1 class="text-2xl font-bold mb-2">Allison's Journey</h1>
+        <p class="text-slate-400 text-sm mb-8">2026 紐西蘭冒險之旅</p>
+        
+        <button id="start-btn" onclick="startApp()" class="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-full font-bold shadow-lg shadow-blue-500/30 active:scale-95 transition-transform">
+            開始旅程
+        </button>
+        
+        <p class="text-xs text-slate-500 mt-8 max-w-xs text-center px-4">
+            ⚠️ 如果點擊無反應，請點選右下角/右上角的選單，選擇「在瀏覽器開啟」。
+        </p>
+    </div>
+
+    <!-- App Header -->
+    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-lg px-5 py-4 rounded-b-3xl">
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold tracking-wide flex items-center">
+                    <i class="fa-solid fa-earth-oceania mr-2 text-blue-400"></i>
+                    NZ 2026
+                </h1>
+                <p class="text-xs text-slate-400 mt-0.5">1/26 - 2/10 • 16 天環島</p>
+            </div>
+            <div id="main-weather-widget" class="text-right bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider mb-0.5">Today</div>
+                <div class="flex items-center justify-end text-sm font-bold text-yellow-400">
+                    <i class="fa-solid fa-sun mr-1.5"></i>
+                    <span>旅途愉快</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 統計標籤 -->
+        <div class="flex gap-2 mt-4 overflow-x-auto no-scrollbar pb-1">
+            <div class="px-3 py-1.5 bg-slate-800 rounded-full text-xs text-slate-300 whitespace-nowrap border border-slate-700 flex items-center">
+                <i class="fa-solid fa-plane mr-1.5 text-purple-400"></i>飛行
+            </div>
+            <div class="px-3 py-1.5 bg-slate-800 rounded-full text-xs text-slate-300 whitespace-nowrap border border-slate-700 flex items-center">
+                <i class="fa-solid fa-car mr-1.5 text-orange-400"></i>自駕
+            </div>
+            <div class="px-3 py-1.5 bg-slate-800 rounded-full text-xs text-slate-300 whitespace-nowrap border border-slate-700 flex items-center">
+                <i class="fa-solid fa-person-hiking mr-1.5 text-red-400"></i>健行
+            </div>
+            <div class="px-3 py-1.5 bg-slate-800 rounded-full text-xs text-slate-300 whitespace-nowrap border border-slate-700 flex items-center">
+                <i class="fa-solid fa-camera mr-1.5 text-green-400"></i>觀光
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="px-4 py-6">
+        <h2 class="text-sm font-bold text-slate-500 mb-3 px-1 uppercase tracking-wide">每日行程</h2>
+        <div id="grid-container" class="grid grid-cols-2 gap-4">
+            <!-- JavaScript 會自動產生卡片 -->
+        </div>
+    </main>
+
+    <!-- 詳細資訊視窗 (Modal) -->
+    <div id="detail-modal" class="modal-overlay fixed inset-0 flex items-end justify-center">
+        <!-- 點擊背景關閉 -->
+        <div class="absolute inset-0" onclick="closeModal()"></div>
+        
+        <div class="modal-content bg-white w-full flex flex-col relative shadow-[0_-10px_40px_rgba(0,0,0,0.2)]">
+            <!-- Modal 頂部把手 -->
+            <div class="w-full flex justify-center pt-3 pb-1" onclick="closeModal()">
+                <div class="w-12 h-1.5 bg-slate-200 rounded-full"></div>
+            </div>
+
+            <!-- Modal 標題區 -->
+            <div class="px-6 pb-4 border-b border-slate-100 flex justify-between items-start shrink-0">
+                <div>
+                    <div id="modal-date" class="text-sm font-bold text-blue-600 mb-1">Date</div>
+                    <h2 id="modal-title" class="text-2xl font-bold text-slate-800 leading-tight">Title</h2>
+                    <div id="modal-location" class="text-sm text-slate-500 mt-1 flex items-center">
+                        <i class="fa-solid fa-location-dot mr-1.5 text-red-500"></i><span id="modal-location-text">Location</span>
+                    </div>
+                </div>
+                <button onclick="closeModal()" class="bg-slate-100 text-slate-400 hover:bg-slate-200 w-8 h-8 rounded-full flex items-center justify-center transition-colors mt-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 捲動內容區 -->
+            <div class="overflow-y-auto p-6 space-y-6 flex-grow overscroll-contain">
+                
+                <!-- 天氣卡片 -->
+                <div class="bg-gradient-to-br from-blue-500 to-cyan-400 rounded-2xl p-5 text-white shadow-lg relative overflow-hidden">
+                    <div class="relative z-10 flex justify-between items-center">
+                        <div>
+                            <div class="text-[10px] font-bold opacity-80 uppercase mb-1 tracking-wider">LIVE WEATHER</div>
+                            <div class="flex items-baseline">
+                                <span id="modal-weather-temp" class="text-4xl font-bold">--°</span>
+                                <span id="modal-weather-desc" class="ml-2 text-base font-medium opacity-90">載入中...</span>
+                            </div>
+                        </div>
+                        <div id="modal-weather-icon" class="text-5xl opacity-90 drop-shadow-md">
+                            <i class="fa-solid fa-circle-notch fa-spin text-3xl"></i>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-cloud absolute -bottom-4 -right-4 text-9xl text-white opacity-10 rotate-12"></i>
+                </div>
+
+                <!-- 行程清單 -->
+                <div>
+                    <h3 class="font-bold text-slate-800 mb-3 text-lg flex items-center">
+                        <i class="fa-solid fa-list-check text-blue-500 mr-2"></i>行程重點
+                    </h3>
+                    <ul id="modal-items" class="space-y-3 bg-white">
+                        <!-- JS 填入內容 -->
+                    </ul>
+                </div>
+
+                <!-- 資訊網格 -->
+                <div class="grid grid-cols-1 gap-3">
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                        <div class="text-xs text-slate-400 font-bold uppercase mb-1 flex items-center"><i class="fa-solid fa-bed mr-1.5"></i>住宿</div>
+                        <div id="modal-stay" class="text-slate-700 font-medium text-sm">--</div>
+                    </div>
+                    
+                    <div id="modal-food-box" class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                        <div class="text-xs text-slate-400 font-bold uppercase mb-1 flex items-center"><i class="fa-solid fa-utensils mr-1.5"></i>美食</div>
+                        <div id="modal-food" class="text-slate-700 font-medium text-sm">--</div>
+                    </div>
+                </div>
+
+                <!-- 穿搭與備註 -->
+                <div class="space-y-3">
+                    <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+                        <div class="flex items-start">
+                            <i class="fa-solid fa-shirt text-indigo-500 mt-0.5 mr-3"></i>
+                            <div>
+                                <div class="text-xs text-indigo-400 font-bold uppercase mb-1">穿搭建議</div>
+                                <div id="modal-clothing" class="text-sm text-indigo-900 leading-relaxed">--</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-50 p-4 rounded-xl border border-amber-100">
+                        <div class="flex items-start">
+                            <i class="fa-solid fa-circle-exclamation text-amber-500 mt-0.5 mr-3"></i>
+                            <div>
+                                <div class="text-xs text-amber-400 font-bold uppercase mb-1">備註</div>
+                                <div id="modal-note" class="text-sm text-amber-900 leading-relaxed">--</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="h-6"></div> <!-- 底部留白 -->
+            </div>
+            
+            <!-- 底部固定按鈕 -->
+            <div class="p-4 bg-white border-t border-slate-100 shrink-0 pb-8">
+                <a id="modal-weather-link" href="#" target="_blank" class="block w-full bg-slate-900 hover:bg-slate-800 text-white text-center py-3.5 rounded-xl font-bold active:scale-95 transition-transform flex items-center justify-center">
+                    <i class="fa-solid fa-arrow-up-right-from-square mr-2"></i>查看官方氣象預報
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 浮動按鈕 (回到頂部) -->
+    <button onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="fixed bottom-6 right-6 w-12 h-12 bg-blue-600 text-white rounded-full flex items-center justify-center z-30 shadow-lg shadow-blue-600/40 active:scale-90 transition-transform">
+        <i class="fa-solid fa-arrow-up"></i>
+    </button>
+
+    <script>
+        // 啟動畫面邏輯
+        function startApp() {
+            const splash = document.getElementById('splash-screen');
+            splash.style.opacity = '0';
+            setTimeout(() => {
+                splash.style.display = 'none';
+            }, 500);
+        }
+
+        // --- 行程資料 ---
+        const itineraryData = {
+            "2026-01-26": {
+                date: "1/26 (一)", title: "飛往紐西蘭", location: "飛機上", coords: null, type: "flight",
+                items: ["國泰 CX443 台北 -> 香港", "香港轉機", "國泰 CX113 香港 -> 奧克蘭"],
+                stay: "機上", clothing: "長途飛行舒適衣物，帶頸枕與薄外套。", note: "隨身攜帶護照、簽證、保濕用品。", food: "機上餐點", weatherLink: ""
+            },
+            "2026-01-27": {
+                date: "1/27 (二)", title: "抵達北島", location: "Karapiro", coords: { lat: -37.9246, lon: 175.5369 }, type: "drive",
+                items: ["13:25 抵達奧克蘭機場", "15:00 取車 (Europcar)", "開車前往 Karapiro (1.5hr)"],
+                stay: "Kauri Lodge Karapiro", clothing: "夏季輕便服裝，備妥墨鏡。", note: "適應右駕，超市採買晚餐。", food: "The Londoner (Hamilton) 或 自煮", weatherLink: "https://www.metservice.com/rural/regions/waikato/locations/cambridge"
+            },
+            "2026-01-28": {
+                date: "1/28 (三)", title: "哈比屯 & 農場", location: "Rotorua", coords: { lat: -38.1368, lon: 176.2497 }, type: "activity",
+                items: ["10:30 哈比人村導覽", "愛歌頓農場 剪羊毛秀", "Rotorua 夜市"],
+                stay: "Silver Fern Rotorua Suites", clothing: "好走的鞋，避免淺色衣物(農場)。", note: "Rotorua 有硫磺味是正常的。", food: "Hangi (毛利地熱餐)", weatherLink: "https://www.metservice.com/towns-cities/locations/rotorua"
+            },
+            "2026-01-29": {
+                date: "1/29 (四)", title: "地熱 & 陶波湖", location: "Turangi", coords: { lat: -38.9889, lon: 175.8083 }, type: "drive",
+                items: ["Wai-O-Tapu 地熱世界", "Huka Falls 胡卡瀑布", "陶波湖散步", "前往 Turangi"],
+                stay: "Turangi Leisure Lodge", clothing: "湖邊風大，備防風外套。", note: "確認明日健行接駁車時間。", food: "湖畔咖啡廳 / 超市補給", weatherLink: "https://www.metservice.com/towns-cities/locations/turangi"
+            },
+            "2026-01-30": {
+                date: "1/30 (五)", title: "末日火山健行", location: "Tongariro", coords: { lat: -39.1333, lon: 175.6417 }, type: "hike",
+                items: ["08:00 接駁車出發", "Tongariro Alpine Crossing (19km)", "翡翠湖、紅火山口"],
+                stay: "Turangi Leisure Lodge", clothing: "⚠️ 洋蔥式穿法！底層排汗、中層保暖、外層防風雨。帶手套帽子。", note: "防曬要塗厚。山上氣候多變，注意安全。", food: "自備午餐與大量水(2L+)", weatherLink: "https://www.metservice.com/mountain/tongariro-national-park"
+            },
+            "2026-01-31": {
+                date: "1/31 (六)", title: "飛往南島", location: "Christchurch", coords: { lat: -41.2865, lon: 174.7762 }, type: "flight",
+                items: ["開車至威靈頓 (4hr)", "15:00 機場還車", "19:00 飛往基督城", "21:00 基督城取車"],
+                stay: "Northwood Motor Lodge", clothing: "舒適長褲與外套 (威靈頓風大)。", note: "車程長請適度休息。國內線行李限重注意。", food: "沿途簡餐 / 機場", weatherLink: "https://www.metservice.com/towns-cities/locations/wellington"
+            },
+            "2026-02-01": {
+                date: "2/1 (日)", title: "蒂卡波觀星", location: "Lake Tekapo", coords: { lat: -44.0044, lon: 170.4771 }, type: "drive",
+                items: ["Geraldine 買果醬", "Fairlie 吃鮭魚派", "好牧羊人教堂", "晚上觀星團"],
+                stay: "Peppers Bluewater Resort", clothing: "晚上觀星極冷🥶，羽絨衣、毛帽必備。", note: "觀星團禁白光手電筒。", food: "Fairlie Bakehouse (派) / Kohan 鮭魚丼", weatherLink: "https://www.metservice.com/rural/regions/canterbury-high-country/locations/lake-tekapo"
+            },
+            "2026-02-02": {
+                date: "2/2 (一)", title: "庫克山 & 瓦納卡", location: "Wanaka", coords: { lat: -44.7000, lon: 169.1500 }, type: "hike",
+                items: ["前往庫克山", "Hooker Valley Track 健行", "Lindis Pass", "Wanaka 孤獨樹"],
+                stay: "Haka House Wanaka", clothing: "健行輕裝+防風外套。紫外線強。", note: "Hooker Valley 吊橋風大。Wanaka 氣氛悠閒，適合野餐。", food: "Muttonbird / Big Fig", weatherLink: "https://www.metservice.com/towns-cities/locations/wanaka"
+            },
+            "2026-02-03": {
+                date: "2/3 (二)", title: "皇后鎮 Luge", location: "Queenstown", coords: { lat: -45.0312, lon: 168.6626 }, type: "activity",
+                items: ["皇冠山脈公路", "Cardrona Hotel", "Skyline 纜車 + 溜溜車"],
+                stay: "Lakeview Escape Fernhill", clothing: "玩 Luge 建議穿褲裝。山上風涼。", note: "山路髮夾彎多，小心駕駛。", food: "Fergburger / 山頂自助餐", weatherLink: "https://www.metservice.com/towns-cities/locations/queenstown"
+            },
+            "2026-02-04": {
+                date: "2/4 (三)", title: "箭鎮 & 蒸汽船", location: "Queenstown", coords: { lat: -45.0312, lon: 168.6626 }, type: "activity",
+                items: ["Arrowtown 歷史老街", "TSS Earnslaw 蒸汽船", "Walter Peak 農場下午茶"],
+                stay: "Lakeview Escape Fernhill", clothing: "Smart Casual 適合拍照。", note: "船上風大帶外套。", food: "Patagonia 冰淇淋 / 牛排", weatherLink: "https://www.metservice.com/towns-cities/locations/queenstown"
+            },
+            "2026-02-05": {
+                date: "2/5 (四)", title: "魔戒天堂", location: "Glenorchy", coords: { lat: -44.8500, lon: 168.3833 }, type: "drive",
+                items: ["Glenorchy 最美公路", "Paradise 探險", "鹿園高地餵動物"],
+                stay: "Lakeview Escape Fernhill", clothing: "戶外裝。防沙蠅(Sandfly)長袖長褲。", note: "鹿園高地需密碼，自備零錢。", food: "Glenorchy 咖啡廳", weatherLink: "https://www.metservice.com/towns-cities/locations/queenstown"
+            },
+            "2026-02-06": {
+                date: "2/6 (五)", title: "螢火蟲洞", location: "Te Anau", coords: { lat: -45.4167, lon: 167.7167 }, type: "drive",
+                items: ["前往 Te Anau", "Devil's Staircase", "19:00 螢火蟲洞之旅"],
+                stay: "Kepler Oaks Takitimu Chalet", clothing: "洞內低溫(8度)，保暖外套必備。", note: "沙蠅多請噴藥。超市先買明日午餐。", food: "Miles Better Pies / 超市", weatherLink: "https://www.metservice.com/towns-cities/locations/te-anau"
+            },
+            "2026-02-07": {
+                date: "2/7 (六)", title: "米佛峽灣", location: "Milford Sound", coords: { lat: -44.6667, lon: 167.9167 }, type: "activity",
+                items: ["07:20 搭巴士出發", "峽灣遊船", "看瀑布海豹", "農場動物互動"],
+                stay: "Kepler Oaks Takitimu Chalet", clothing: "☔️ 防水外套+褲子。別怕濕，下雨才有瀑布看。", note: "峽灣公路無訊號。", food: "Redcliff Restaurant (羊排)", weatherLink: "https://www.metservice.com/marine/recreational/fiordland/milford-sound"
+            },
+            "2026-02-08": {
+                date: "2/8 (日)", title: "藍企鵝歸巢", location: "Oamaru", coords: { lat: -45.1000, lon: 170.9667 }, type: "drive",
+                items: ["Dunedin 最陡街道", "前往 Oamaru", "20:45 看企鵝歸巢"],
+                stay: "Oamaru TOP 10 Holiday Park", clothing: "海邊極冷🥶，羽絨衣圍巾全上。", note: "企鵝歸巢🈲拍照錄影，請保持安靜。", food: "Whitestone Cheese / 披薩", weatherLink: "https://www.metservice.com/towns-cities/locations/oamaru"
+            },
+            "2026-02-09": {
+                date: "2/9 (一)", title: "維多利亞城", location: "Auckland", coords: { lat: -36.8485, lon: 174.7633 }, type: "flight",
+                items: ["Oamaru 歷史區", "開車回基督城機場", "19:15 飛奧克蘭"],
+                stay: "Pullman Auckland Airport", clothing: "城市休閒。", note: "預留時間還車。", food: "Oamaru 咖啡 / 機場", weatherLink: "https://www.metservice.com/towns-cities/locations/auckland"
+            },
+            "2026-02-10": {
+                date: "2/10 (二)", title: "返程", location: "Taipei", coords: null, type: "flight",
+                items: ["前往國際航廈", "CX198 飛香港", "轉機回台北"],
+                stay: "溫暖的家", clothing: "長途飛行舒適裝。", note: "提早3小時到機場。", food: "機上", weatherLink: ""
+            }
+        };
+
+        // --- 渲染卡片 ---
+        const grid = document.getElementById('grid-container');
+        Object.entries(itineraryData).forEach(([key, data]) => {
+            const dateObj = new Date(key);
+            const dayNum = dateObj.getDate();
+            const month = dateObj.getMonth() + 1;
+            
+            // 標籤樣式
+            let badgeClass = '';
+            let typeLabel = '';
+            let iconClass = '';
+            
+            if(data.type === 'flight') { badgeClass = 'badge-flight'; typeLabel = '飛行'; iconClass = 'fa-plane'; }
+            else if(data.type === 'drive') { badgeClass = 'badge-drive'; typeLabel = '移動'; iconClass = 'fa-car'; }
+            else if(data.type === 'hike') { badgeClass = 'badge-hike'; typeLabel = '健行'; iconClass = 'fa-person-hiking'; }
+            else { badgeClass = 'badge-activity'; typeLabel = '觀光'; iconClass = 'fa-camera'; }
+
+            const card = document.createElement('div');
+            card.className = 'trip-card p-3 flex flex-col justify-between h-36 border border-slate-100';
+            
+            // 綁定點擊事件 (支援 touch)
+            card.addEventListener('click', function() {
+                openModal(key);
+            });
+            
+            card.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <span class="text-2xl font-bold text-slate-700 tracking-tight">${month}/${dayNum}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${typeLabel}</span>
+                </div>
+                
+                <div class="absolute right-2 top-8 opacity-10">
+                    <i class="fa-solid ${iconClass} text-5xl"></i>
+                </div>
+
+                <div class="mt-auto relative z-10">
+                    <h3 class="font-bold text-slate-800 text-sm leading-snug mb-1 line-clamp-2">${data.title}</h3>
+                    <div class="flex items-center text-xs text-slate-400 truncate">
+                        <i class="fa-solid fa-location-dot mr-1"></i>${data.location.split(' ')[0]}
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+
+        // --- Modal 邏輯 ---
+        function openModal(dateKey) {
+            const data = itineraryData[dateKey];
+            const modal = document.getElementById('detail-modal');
+            
+            // 填入資料
+            document.getElementById('modal-date').innerText = data.date;
+            document.getElementById('modal-title').innerText = data.title;
+            document.getElementById('modal-location-text').innerText = data.location;
+            
+            const list = document.getElementById('modal-items');
+            list.innerHTML = '';
+            data.items.forEach(item => {
+                const li = document.createElement('li');
+                li.className = "flex items-start text-sm text-slate-700 leading-relaxed";
+                li.innerHTML = `<i class="fa-solid fa-check text-blue-500 mt-1 mr-3 text-xs shrink-0"></i><span>${item}</span>`;
+                list.appendChild(li);
+            });
+
+            document.getElementById('modal-stay').innerText = data.stay;
+            
+            if(data.food && data.food !== "機上餐點") {
+                document.getElementById('modal-food-box').style.display = 'block';
+                document.getElementById('modal-food').innerText = data.food;
+            } else {
+                document.getElementById('modal-food-box').style.display = 'none';
+            }
+
+            document.getElementById('modal-clothing').innerText = data.clothing;
+            document.getElementById('modal-note').innerText = data.note;
+
+            const weatherLink = document.getElementById('modal-weather-link');
+            if(data.weatherLink) {
+                weatherLink.href = data.weatherLink;
+                weatherLink.style.display = 'flex';
+            } else {
+                weatherLink.style.display = 'none';
+            }
+
+            // 抓取天氣
+            if(data.coords) {
+                fetchWeather(data.coords.lat, data.coords.lon);
+            } else {
+                setWeatherUI('--', '無資料', 'fa-plane');
+            }
+
+            modal.classList.add('open');
+            document.body.style.overflow = 'hidden'; 
+        }
+
+        function closeModal() {
+            document.getElementById('detail-modal').classList.remove('open');
+            document.body.style.overflow = '';
+        }
+
+        // --- 天氣 API ---
+        async function fetchWeather(lat, lon) {
+            setWeatherUI('--', '連線中...', 'fa-circle-notch fa-spin');
+            try {
+                const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+                const json = await res.json();
+                if(json.current_weather) {
+                    const code = json.current_weather.weathercode;
+                    const info = getWeatherInfo(code);
+                    setWeatherUI(json.current_weather.temperature, info.text, info.icon);
+                }
+            } catch(e) {
+                console.error(e);
+                setWeatherUI('--', '無法連線', 'fa-triangle-exclamation');
+            }
+        }
+
+        function setWeatherUI(temp, desc, icon) {
+            document.getElementById('modal-weather-temp').innerText = `${temp}°`;
+            document.getElementById('modal-weather-desc').innerText = desc;
+            document.getElementById('modal-weather-icon').innerHTML = `<i class="fa-solid ${icon}"></i>`;
+        }
+
+        function getWeatherInfo(code) {
+            if (code === 0) return { text: "晴朗", icon: "fa-sun" };
+            if (code <= 3) return { text: "多雲", icon: "fa-cloud-sun" };
+            if (code <= 48) return { text: "有霧", icon: "fa-smog" };
+            if (code <= 67) return { text: "有雨", icon: "fa-cloud-rain" };
+            if (code <= 77) return { text: "降雪", icon: "fa-snowflake" };
+            if (code <= 82) return { text: "陣雨", icon: "fa-cloud-showers-heavy" };
+            if (code >= 95) return { text: "雷雨", icon: "fa-bolt" };
+            return { text: "陰天", icon: "fa-cloud" };
+        }
+    </script>
+</body>
+</html>
